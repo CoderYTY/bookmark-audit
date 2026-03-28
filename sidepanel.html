@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bookmark Audit</title>
+    <link rel="stylesheet" href="./sidepanel.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div class="hero-copyblock">
+          <p class="eyebrow">Bookmark Audit for Edge</p>
+          <h1>系统梳理你的收藏夹</h1>
+          <p class="hero-copy">Bookmark Audit 依据最后访问时间审查 Edge 书签，帮助你识别长期闲置、从未打开或需要优先处理的收藏，并以更稳妥的方式完成批量整理。</p>
+          <div class="hero-highlights" aria-label="核心能力">
+            <span class="highlight-pill">按访问时间排序</span>
+            <span class="highlight-pill">批量选择与删除</span>
+            <span class="highlight-pill">不影响浏览历史</span>
+          </div>
+        </div>
+        <div class="hero-aside">
+          <span id="sync-status" class="status-pill">准备扫描书签…</span>
+          <button id="refresh-button" class="ghost-button" type="button">重新扫描</button>
+        </div>
+      </header>
+
+      <section class="stats-strip" aria-label="书签概览">
+        <article class="stat-card">
+          <span class="stat-label">全部书签</span>
+          <strong id="stat-total">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">12 个月未访问</span>
+          <strong id="stat-12m">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">从未打开</span>
+          <strong id="stat-never">0</strong>
+        </article>
+      </section>
+
+      <div class="workspace">
+        <aside class="workspace-sidebar">
+          <section id="permission-banner" class="permission-banner hidden" aria-live="polite">
+            <div class="permission-copy">
+              <strong>解锁更准确的访问排序</strong>
+              <p>启用 `history` 权限后，Bookmark Audit 可以更可靠地识别哪些书签已经数月未被访问。</p>
+            </div>
+            <button id="grant-history-button" type="button">启用历史权限</button>
+          </section>
+
+          <section class="control-panel">
+            <div class="panel-copy">
+              <p class="panel-kicker">筛选与审查</p>
+              <h2>先明确处理范围</h2>
+              <p>通过时间区间、关键词和显示规则收敛结果，在删除前先完成一轮清晰的审查。</p>
+            </div>
+
+            <div class="bucket-row" id="bucket-row" role="tablist" aria-label="按闲置时长筛选">
+              <button class="bucket-chip active" type="button" data-bucket="all">全部</button>
+              <button class="bucket-chip" type="button" data-bucket="3m">3 个月+</button>
+              <button class="bucket-chip" type="button" data-bucket="6m">6 个月+</button>
+              <button class="bucket-chip" type="button" data-bucket="12m">12 个月+</button>
+              <button class="bucket-chip" type="button" data-bucket="custom">自定义</button>
+            </div>
+
+            <div class="control-stack">
+              <label class="field">
+                <span>搜索</span>
+                <input id="search-input" type="search" placeholder="标题、网址、文件夹路径" />
+              </label>
+
+              <label class="field">
+                <span>排序</span>
+                <select id="sort-order">
+                  <option value="stalest-first">最久未访问优先</option>
+                  <option value="recent-first">最近访问优先</option>
+                  <option value="date-added">按收藏时间</option>
+                </select>
+              </label>
+
+              <label class="field custom-days hidden" id="custom-days-field">
+                <span>自定义天数</span>
+                <input id="custom-days-input" type="number" min="1" step="1" value="180" />
+              </label>
+            </div>
+
+            <label class="toggle">
+              <input id="include-never-opened" type="checkbox" checked />
+              <span>把“从未打开”也一起列出来</span>
+            </label>
+
+            <p id="results-caption" class="results-caption">默认按最久未访问排序，越靠前越值得优先审查。</p>
+          </section>
+        </aside>
+
+        <section class="workspace-main">
+          <div class="main-toolbar">
+            <div>
+              <p class="panel-kicker">审查结果</p>
+              <h2>逐项核对，再执行批量整理</h2>
+            </div>
+            <div class="toolbar-summary">
+              <strong id="results-count">0</strong>
+              <span>条匹配结果</span>
+            </div>
+          </div>
+
+          <div class="bulk-toolbar">
+            <div class="bulk-copy">
+              <span class="selection-kicker">已选择</span>
+              <div class="selection-main">
+                <strong id="selected-count">0</strong>
+                <span id="selection-caption">选中后可批量整理，删除前会再次确认</span>
+              </div>
+            </div>
+            <div class="inline-actions">
+              <button id="select-filtered-button" class="ghost-button" type="button">全选当前结果</button>
+              <button id="clear-selection-button" class="ghost-button" type="button">清空选择</button>
+              <button id="delete-selected-button" class="danger-button" type="button" disabled>删除已选书签</button>
+            </div>
+          </div>
+
+          <main class="list-region">
+            <div id="loading-state" class="placeholder">正在读取书签与访问记录…</div>
+            <div id="empty-state" class="placeholder hidden">当前筛选条件下暂无结果，请调整时间范围或关键词后继续审查。</div>
+            <ul id="bookmark-list" class="bookmark-list hidden" aria-live="polite"></ul>
+          </main>
+        </section>
+      </div>
+    </div>
+
+    <dialog id="confirm-dialog" class="confirm-dialog">
+      <form method="dialog" class="confirm-panel">
+        <h2>确认删除书签</h2>
+        <p id="confirm-text">这些书签会从 Edge 收藏夹中移除，但浏览历史会继续保留。</p>
+        <div class="dialog-actions">
+          <button class="ghost-button" value="cancel" type="submit">取消</button>
+          <button class="danger-button" value="confirm" type="submit">确认删除</button>
+        </div>
+      </form>
+    </dialog>
+
+    <template id="bookmark-item-template">
+      <li class="bookmark-item">
+        <label class="bookmark-select">
+          <input class="bookmark-checkbox" type="checkbox" />
+          <span class="checkbox-shell"></span>
+        </label>
+        <div class="bookmark-primary">
+          <h3 class="bookmark-title"></h3>
+          <a class="bookmark-url" target="_blank" rel="noreferrer"></a>
+        </div>
+        <div class="bookmark-secondary">
+          <span class="meta-chip meta-path"></span>
+        </div>
+        <div class="bookmark-tertiary">
+          <span class="meta-chip meta-added"></span>
+          <span class="meta-chip meta-last"></span>
+        </div>
+        <div class="bookmark-status">
+          <span class="bucket-pill"></span>
+        </div>
+      </li>
+    </template>
+
+    <script type="module" src="./sidepanel.js"></script>
+  </body>
+</html>
