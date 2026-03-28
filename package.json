@@ -1,7 +1,8 @@
 {
-  "name": "clearweb-bookmark-cleaner",
-  "version": "0.1.0",
+  "name": "bookmark-audit",
+  "version": "0.2.0",
   "private": true,
+  "description": "Review, sort, and clean stale Edge bookmarks by last visit time.",
   "type": "module",
   "scripts": {
     "test": "node --test"
